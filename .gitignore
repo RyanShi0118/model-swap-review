@@ -1,0 +1,6 @@
+# Never commit real model outputs or downloaded reports.
+*.jsonl
+model-swap-review-decisions*.json
+
+node_modules/
+.DS_Store

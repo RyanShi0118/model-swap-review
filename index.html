@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Everything is same-origin; no network access after load (connect-src 'none'). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <title>Model swap review</title>
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Model swap review</h1>
+    <p class="tag">Experimental · runs locally · nothing leaves this page</p>
+  </header>
+
+  <main>
+    <section class="load" aria-labelledby="load-heading">
+      <h2 id="load-heading">Load two captures</h2>
+      <p class="hint">Each file is JSONL: one <code>{"id": "...", "output": "..."}</code> object per line, captured for the same inputs from the current model (baseline) and the replacement (candidate).</p>
+      <form id="load-form" class="load-grid">
+        <div class="field">
+          <label for="baseline-file">Baseline outputs (current model)</label>
+          <input id="baseline-file" type="file" accept=".jsonl,.json,.txt,application/json,text/plain">
+        </div>
+        <div class="field">
+          <label for="candidate-file">Candidate outputs (replacement model)</label>
+          <input id="candidate-file" type="file" accept=".jsonl,.json,.txt,application/json,text/plain">
+        </div>
+        <div class="actions">
+          <button id="load-pair" type="submit">Compare files</button>
+          <button id="load-example" type="button" class="secondary">Load synthetic example</button>
+        </div>
+      </form>
+      <p id="error" class="error" role="alert" aria-live="assertive" hidden></p>
+      <p id="status-line" class="status-line" aria-live="polite"></p>
+    </section>
+
+    <section id="results" class="results" aria-labelledby="results-heading" hidden>
+      <h2 id="results-heading">Results</h2>
+      <dl class="totals" aria-label="Totals by status">
+        <div class="total changed"><dt>Changed</dt><dd id="total-changed">0</dd></div>
+        <div class="total added"><dt>Added</dt><dd id="total-added">0</dd></div>
+        <div class="total missing"><dt>Missing</dt><dd id="total-missing">0</dd></div>
+        <div class="total unchanged"><dt>Unchanged</dt><dd id="total-unchanged">0</dd></div>
+      </dl>
+
+      <div class="toolbar">
+        <label for="filter">Show</label>
+        <select id="filter">
+          <option value="review" selected>Review cases (changed, added, missing)</option>
+          <option value="unchanged">Unchanged cases</option>
+          <option value="all">All cases</option>
+        </select>
+        <span id="progress" class="progress" aria-live="polite"></span>
+        <button id="download" type="button" disabled>Download decisions (JSON)</button>
+      </div>
+
+      <div class="workspace">
+        <nav class="queue" aria-labelledby="queue-heading">
+          <h3 id="queue-heading">Cases</h3>
+          <p class="hint">Use ↑ and ↓ to move between cases.</p>
+          <ul id="case-list" aria-labelledby="queue-heading"></ul>
+          <p id="empty-queue" class="hint" hidden>No cases match this filter.</p>
+        </nav>
+
+        <section id="detail" class="detail" aria-labelledby="detail-heading" tabindex="-1">
+          <h3 id="detail-heading">Select a case</h3>
+          <p id="detail-status" class="detail-status"></p>
+          <div class="sides">
+            <figure class="side">
+              <figcaption id="baseline-caption">Baseline</figcaption>
+              <pre id="baseline-text" class="output" tabindex="0" aria-labelledby="baseline-caption"></pre>
+            </figure>
+            <figure class="side">
+              <figcaption id="candidate-caption">Candidate</figcaption>
+              <pre id="candidate-text" class="output" tabindex="0" aria-labelledby="candidate-caption"></pre>
+            </figure>
+          </div>
+          <fieldset id="decision" class="decision" disabled>
+            <legend>Decision</legend>
+            <label><input type="radio" name="decision" value="accept"> Accept</label>
+            <label><input type="radio" name="decision" value="investigate"> Investigate</label>
+            <span id="decision-state" class="decision-state">Pending</span>
+          </fieldset>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
