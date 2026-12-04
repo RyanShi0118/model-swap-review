@@ -8,7 +8,7 @@ There is no setup with any model provider. Everything runs in your browser on yo
 
 ## Run it
 
-Requirements: Python 3.11+ (used only for its standard-library static file server) and a modern browser.
+Requirements: a modern browser and Python, used only for its standard-library static file server. Use a maintained Python (3.11 or newer) where it works.
 
 ```sh
 git clone https://github.com/RyanShi0118/model-swap-review.git
@@ -17,6 +17,12 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open <http://127.0.0.1:8000/> in your browser. There is nothing to install, no build step, and there are no environment variables.
+
+**macOS fallback.** On the Mac this was verified on, the server started by Homebrew Python 3.12 never answered requests on 127.0.0.1, so the page could not load. If that happens to you, run the same command with the Python that ships with macOS (3.9.6 on the verified machine). This works because the app only needs a static file server:
+
+```sh
+/usr/bin/python3 -m http.server 8000 --bind 127.0.0.1
+```
 
 ## Load your outputs
 
@@ -78,7 +84,7 @@ It doesn't call any model provider, generate evals, use a model as a judge or ch
 
 Requirements:
 - **Node.js 22 or newer.** The tests use the built-in test runner and the global `WebSocket`, which Node enables by default from version 22.
-- **Python 3.11+**, used to serve the app for the browser smoke test.
+- **Python** to serve the app for the browser smoke test. Use a maintained Python (3.11+) where it works. The verified runtime is the macOS fallback above (`/usr/bin/python3`, 3.9.6).
 - **Google Chrome or Chromium**, for the browser smoke test.
 
 No packages are installed.
@@ -92,6 +98,14 @@ The smoke test starts the server with `python3` from your `PATH`. To use a speci
 ```sh
 PYTHON=/path/to/python3.12 node --test tests/
 ```
+
+On macOS, if the smoke test times out waiting for the server, use the system Python:
+
+```sh
+PYTHON=/usr/bin/python3 node --test tests/
+```
+
+**Verified runtime:** all 19 tests pass on macOS with Node.js 26.14.0, headless Google Chrome and `/usr/bin/python3` 3.9.6. On the same Mac, Homebrew Python 3.12 timed out waiting for the server, so its two browser tests did not run. See [IMPOSSIBLE.md](IMPOSSIBLE.md).
 
 - **Unit tests** cover parsing, validation, comparison and the report contract.
 - **Browser smoke test** serves the app with `python3 -m http.server` on 127.0.0.1 and drives headless Chrome over the DevTools protocol. It runs the whole flow:

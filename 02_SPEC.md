@@ -14,7 +14,7 @@ A small AI product team can identify changed or missing responses before switchi
 
 ## Scope and stack
 
-In scope: local static browser app served by Python 3.11+ standard-library web server on loopback, HTML/CSS/JavaScript ES modules, Node's built-in test runner for pure logic, synthetic example and offline input processing. Reuse installed tooling. The README explains starting the app, loading inputs, interpreting statuses, and running tests.
+In scope: local static browser app served by Python 3.11+ standard-library web server on loopback (or, as a verified fallback for this static server only, the macOS system Python 3.9.6 when a maintained Python server does not answer on loopback), HTML/CSS/JavaScript ES modules, Node's built-in test runner for pure logic, synthetic example and offline input processing. Reuse installed tooling. The README explains starting the app, loading inputs, interpreting statuses, and running tests.
 
 Out of scope: provider calls, generating evals, model-as-judge, semantic equivalence, telemetry, account creation, sync, local storage, integrations, deployment, and automatic cutover.
 
@@ -38,7 +38,7 @@ model-swap-review/
 - Join exact IDs and sort in ordinal order. Compare output strings exactly. Status is `unchanged`, `changed`, `added` (candidate only), or `missing` (baseline only). Case details show each output literally as text, or an explicit absent state. Inputs and examples must never render as markup.
 - Render totals for all four statuses. Default filter shows only review cases, with a way to inspect unchanged cases. For a review case, user can set or revise `accept` or `investigate`. Leave unresolved cases as `pending`. Decisions stay in memory until reload or loading another pair. Failed import retains the current loaded review. Successful import resets decisions.
 - Download JSON shaped as `{ "version": 1, "summary": { "unchanged": n, "changed": n, "added": n, "missing": n }, "review": [{"id": "...", "status": "changed|added|missing", "decision": "pending|accept|investigate"}] }`. Include each review case once in ordinal order. Nothing in the download identifies paths or reproduces output text. Disable download until a pair is loaded. A decision is a reviewer annotation.
-- Serve locally with `python3 -m http.server 8000 --bind 127.0.0.1`. Use only same-origin static resources for the initial load and no external resources. Both inputs are processed locally by browser File APIs.
+- Serve locally with `python3 -m http.server 8000 --bind 127.0.0.1`. The README documents the verified macOS system-Python fallback and which runtime was verified. Use only same-origin static resources for the initial load and no external resources. Both inputs are processed locally by browser File APIs.
 
 ## Five acceptance criteria
 
