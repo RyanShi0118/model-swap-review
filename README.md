@@ -8,7 +8,7 @@ There is no setup with any model provider. Everything runs in your browser on yo
 
 ## Run it
 
-Requirements: Python 3 (only to serve the static files) and a modern browser.
+Requirements: Python 3.11+ (used only for its standard-library static file server) and a modern browser.
 
 ```sh
 git clone https://github.com/RyanShi0118/model-swap-review.git
@@ -76,10 +76,21 @@ It doesn't call any model provider, generate evals, use a model as a judge or ch
 
 ## Tests
 
-Requirements: Node.js 20+ (it uses the built-in test runner and WebSocket) and Google Chrome or Chromium for the browser smoke test.
+Requirements:
+- **Node.js 22 or newer.** The tests use the built-in test runner and the global `WebSocket`, which Node enables by default from version 22.
+- **Python 3.11+**, used to serve the app for the browser smoke test.
+- **Google Chrome or Chromium**, for the browser smoke test.
+
+No packages are installed.
 
 ```sh
 node --test tests/
+```
+
+The smoke test starts the server with `python3` from your `PATH`. To use a specific interpreter, set `PYTHON`:
+
+```sh
+PYTHON=/path/to/python3.12 node --test tests/
 ```
 
 - **Unit tests** cover parsing, validation, comparison and the report contract.
@@ -89,6 +100,8 @@ node --test tests/
   - setting and revising a decision, then the download contract
   - six failed imports that each keep the current review
   - a successful import that resets the decisions
+  - an older file load that finishes after a newer load and is ignored, whether it succeeds or fails
+  - an oversized file that is rejected from its size without being read
   - a check that no network request is made after the initial same-origin page load
 
 Set `CHROME_PATH` if Chrome isn't in a standard location. All test data is synthetic.

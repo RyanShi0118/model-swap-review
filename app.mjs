@@ -3,7 +3,7 @@
 // rendered with textContent so HTML-like text is never interpreted.
 
 import {
-  EXAMPLE, InputError, buildReport, isReviewCase, loadPair, summarize,
+  EXAMPLE, InputError, MAX_BYTES, buildReport, isReviewCase, loadPair, summarize,
 } from "./review.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -13,15 +13,22 @@ const state = {
   decisions: new Map(), // id -> "accept" | "investigate"
   selectedId: null,
   filter: "review",
+  generation: 0,        // bumped by every load attempt; only the latest may commit
 };
 
 // ---------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------
 
-async function readFile(input, label) {
+function chosenFile(input, label) {
   const file = input.files && input.files[0];
   if (!file) throw new InputError(`Choose a ${label} file.`);
+  // Check the size before reading so an oversized file is never loaded into memory.
+  if (file.size > MAX_BYTES) throw new InputError(`The ${label} file is larger than 2 MiB.`);
+  return file;
+}
+
+async function readFile(file) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
@@ -41,19 +48,23 @@ function applyLoad(cases, sourceLabel) {
 
 async function onLoadPair(event) {
   event.preventDefault();
+  const generation = ++state.generation;
   try {
-    const [baseline, candidate] = await Promise.all([
-      readFile($("baseline-file"), "baseline"),
-      readFile($("candidate-file"), "candidate"),
-    ]);
+    const baselineFile = chosenFile($("baseline-file"), "baseline");
+    const candidateFile = chosenFile($("candidate-file"), "candidate");
+    const [baseline, candidate] = await Promise.all([readFile(baselineFile), readFile(candidateFile)]);
+    // A newer load (files or example) started while these were being read: drop this one.
+    if (generation !== state.generation) return;
     applyLoad(loadPair(baseline, candidate), "your files");
   } catch (err) {
+    if (generation !== state.generation) return;
     // A failed import keeps the current review and decisions untouched.
     showError(err instanceof InputError ? err.message : "The files could not be read.");
   }
 }
 
 function onLoadExample() {
+  ++state.generation;
   const enc = new TextEncoder();
   applyLoad(loadPair(enc.encode(EXAMPLE.baseline), enc.encode(EXAMPLE.candidate)),
     "the synthetic example");

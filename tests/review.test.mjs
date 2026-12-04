@@ -259,7 +259,11 @@ class Cdp {
   close() { this.ws.close(); }
 }
 
-describe("browser smoke over loopback", { skip: CHROME ? false : "Google Chrome not found (set CHROME_PATH)" }, () => {
+const SMOKE_SKIP = typeof WebSocket !== "function"
+  ? "requires Node.js 22+ (global WebSocket)"
+  : CHROME ? false : "Google Chrome not found (set CHROME_PATH)";
+
+describe("browser smoke over loopback", { skip: SMOKE_SKIP }, () => {
   let server, chrome, cdp, session, port, work, downloads;
   const requests = [];
 
@@ -489,6 +493,81 @@ describe("browser smoke over loopback", { skip: CHROME ? false : "Google Chrome 
 
     // Inputs unchanged.
     assert.deepEqual([basePath, candPath].map((p) => createHash("sha256").update(readFileSync(p)).digest("hex")), hashes);
+  });
+  test("stale loads never replace a newer review; oversized files are never read", async () => {
+    const exampleTotals = ["3", "1", "1", "3"];
+    // Test double: hold every File.arrayBuffer() read until the test releases it.
+    await evaluate(`(() => {
+      window.__orig = File.prototype.arrayBuffer;
+      window.__reads = [];
+      File.prototype.arrayBuffer = function () {
+        const file = this;
+        return new Promise((resolve, reject) => window.__reads.push({
+          size: file.size,
+          release: () => window.__orig.call(file).then(resolve, reject),
+        }));
+      };
+    })()`);
+    const release = () => evaluate(`(() => { const r = window.__reads; window.__reads = []; r.forEach(x => x.release()); return r.length; })()`);
+    const pending = () => evaluate(`window.__reads.length`);
+    const loadExample = () => evaluate(`document.getElementById("load-example").click()`);
+
+    // Stale success: a one-case file pair is still being read when the example loads.
+    const small = jsonl([{ id: "only", output: `${MARKER} old` }]);
+    const smallNew = jsonl([{ id: "only", output: `${MARKER} new` }]);
+    await setFile("#baseline-file", writeInput(`${MARKER}-small-a.jsonl`, small));
+    await setFile("#candidate-file", writeInput(`${MARKER}-small-b.jsonl`, smallNew));
+    await evaluate(`document.getElementById("load-pair").click()`);
+    await waitFor(async () => (await pending()) === 2, "both reads pending");
+    await loadExample();
+    assert.deepEqual((await state()).totals, exampleTotals);
+    assert.equal(await release(), 2);
+    await sleep(300);
+    let s = await state();
+    assert.deepEqual(s.totals, exampleTotals, "stale success must not replace the example");
+    assert.equal(s.error, null);
+    assert.match(await evaluate(`document.getElementById("status-line").textContent`), /synthetic example/);
+
+    // Control: without a newer load, the same delayed read does commit.
+    await evaluate(`document.getElementById("load-pair").click()`);
+    await waitFor(async () => (await pending()) === 2, "reads pending");
+    await release();
+    s = await waitFor(async () => { const v = await state(); return v.totals[0] === "1" ? v : null; }, "control load");
+    assert.deepEqual(s.totals, ["1", "0", "0", "0"]);
+
+    // Stale failure: a malformed file is still being read when the example loads.
+    await loadExample();
+    await evaluate(`document.querySelector('#decision input[value="investigate"]').click()`);
+    const progressBefore = (await state()).progress;
+    await setFile("#candidate-file", writeInput(`${MARKER}-stale-bad.jsonl`, `{${MARKER}\n`));
+    await evaluate(`document.getElementById("load-pair").click()`);
+    await waitFor(async () => (await pending()) === 2, "reads pending");
+    await loadExample();
+    await evaluate(`document.querySelector('#decision input[value="accept"]').click()`);
+    const progressNewer = (await state()).progress;
+    await release();
+    await sleep(300);
+    s = await state();
+    assert.equal(s.error, null, "stale failure must not show an error");
+    assert.deepEqual(s.totals, exampleTotals);
+    assert.equal(s.progress, progressNewer);
+    assert.notEqual(progressBefore, undefined);
+
+    // Oversized file: rejected from File.size, arrayBuffer() never called,
+    // and the active review and decisions stay intact.
+    const before = await state();
+    const reportBefore = await download();
+    await setFile("#candidate-file", writeInput(`${MARKER}-oversize.jsonl`, "z".repeat(MAX_BYTES + 1)));
+    await evaluate(`document.getElementById("load-pair").click()`);
+    s = await waitFor(async () => { const v = await state(); return v.error ? v : null; }, "oversize error");
+    assert.match(s.error, /candidate file is larger than 2 MiB/);
+    assert.ok(!s.error.includes(MARKER));
+    assert.equal(await pending(), 0, "no read may start for an oversized file");
+    assert.deepEqual(s.totals, before.totals);
+    assert.equal(s.progress, before.progress);
+    assert.deepEqual((await download()).json, reportBefore.json);
+
+    await evaluate(`File.prototype.arrayBuffer = window.__orig`);
   });
 });
 
